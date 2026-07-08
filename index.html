@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TShark — The Complete Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: #060a13;
+  color: #c9d1d9;
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0d1117; }
+::-webkit-scrollbar-thumb { background: #00ff8855; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #00ff88aa; }
+
+/* ===== CSS VARIABLES ===== */
+:root {
+  --bg-deep: #060a13;
+  --bg-surface: #0d1117;
+  --bg-card: #161b22;
+  --bg-elevated: #1c2333;
+  --border: #21262d;
+  --accent: #00ff88;
+  --accent-dim: #00ff8833;
+  --accent2: #38bdf8;
+  --accent3: #a78bfa;
+  --accent4: #fb923c;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-dim: #484f58;
+  --code-bg: #0d1117;
+  --glow: 0 0 20px #00ff8822, 0 0 60px #00ff8811;
+  --radius: 12px;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-body: 'Inter', -apple-system, sans-serif;
+}
+
+/* ===== CANVAS BACKGROUND ===== */
+#bg-canvas {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  z-index: 0; pointer-events: none; opacity: 0.4;
+}
+
+/* ===== LANGUAGE TOGGLE ===== */
+.lang-toggle {
+  position: fixed; top: 20px; right: 24px; z-index: 1000;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 40px;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+}
+.lang-toggle:hover { border-color: var(--accent); box-shadow: var(--glow); }
+.lang-btn {
+  padding: 6px 14px;
+  border-radius: 30px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.lang-btn.active {
+  background: var(--accent);
+  color: #060a13;
+  box-shadow: 0 0 12px #00ff8844;
+}
+
+/* ===== NAV DOTS ===== */
+.nav-dots {
+  position: fixed; right: 24px; top: 50%; transform: translateY(-50%);
+  z-index: 100; display: flex; flex-direction: column; gap: 12px;
+}
+.nav-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+.nav-dot::after {
+  content: attr(data-label);
+  position: absolute; right: 22px; top: 50%; transform: translateY(-50%);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  font-family: var(--font-mono);
+}
+.nav-dot:hover::after { opacity: 1; }
+.nav-dot.active {
+  background: var(--accent);
+  box-shadow: 0 0 8px #00ff8866;
+  transform: scale(1.3);
+}
+
+/* ===== SECTIONS ===== */
+section {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  padding: 100px 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+@media (max-width: 768px) {
+  section { padding: 80px 20px; }
+  .nav-dots { display: none; }
+}
+
+/* ===== HERO SECTION ===== */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 30px;
+}
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--accent-dim);
+  border: 1px solid #00ff8844;
+  border-radius: 40px;
+  padding: 8px 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  animation: fadeInDown 0.8s ease;
+}
+.hero-badge .dot {
+  width: 8px; height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+.hero h1 {
+  font-family: var(--font-mono);
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.1;
+  animation: fadeInUp 0.8s ease 0.2s both;
+}
+.hero h1 .accent { color: var(--accent); text-shadow: 0 0 30px #00ff8844; }
+.hero-sub {
+  font-size: clamp(1rem, 2.5vw, 1.3rem);
+  color: var(--text-secondary);
+  max-width: 700px;
+  animation: fadeInUp 0.8s ease 0.4s both;
+}
+.hero-terminal {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0;
+  max-width: 680px;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  animation: fadeInUp 0.8s ease 0.6s both;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+}
+.terminal-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+}
+.terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
+.terminal-dot.r { background: #ff5f56; }
+.terminal-dot.y { background: #ffbd2e; }
+.terminal-dot.g { background: #27c93f; }
+.terminal-title {
+  flex: 1; text-align: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.terminal-body {
+  padding: 20px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.8;
+  min-height: 140px;
+}
+.terminal-body .prompt { color: var(--accent); }
+.terminal-body .cmd { color: var(--text-primary); }
+.terminal-body .flag { color: var(--accent2); }
+.terminal-body .value { color: var(--accent4); }
+.terminal-body .comment { color: var(--text-dim); font-style: italic; }
+.cursor {
+  display: inline-block;
+  width: 9px; height: 18px;
+  background: var(--accent);
+  animation: blink 1s step-end infinite;
+  vertical-align: text-bottom;
+  margin-left: 2px;
+}
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
+
+.hero-stats {
+  display: flex; gap: 40px; flex-wrap: wrap; justify-content: center;
+  animation: fadeInUp 0.8s ease 0.8s both;
+}
+.stat-item { text-align: center; }
+.stat-num {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.stat-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+/* ===== SECTION HEADERS ===== */
+.section-header {
+  margin-bottom: 50px;
+}
+.section-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-eyebrow::before {
+  content: '';
+  width: 30px; height: 1px;
+  background: var(--accent);
+}
+.section-title {
+  font-family: var(--font-mono);
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  margin-bottom: 16px;
+}
+.section-desc {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+  max-width: 700px;
+}
+
+/* ===== TABS ===== */
+.tabs {
+  display: flex; gap: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  width: fit-content;
+  margin-bottom: 30px;
+}
+.tab {
+  padding: 10px 24px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+.tab.active {
+  background: var(--accent);
+  color: #060a13;
+  box-shadow: 0 0 12px #00ff8833;
+}
+.tab:hover:not(.active) { color: var(--text-primary); }
+.tab-content { display: none; animation: fadeIn 0.4s ease; }
+.tab-content.active { display: block; }
+
+/* ===== CODE BLOCKS ===== */
+.code-block {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin: 16px 0;
+  transition: border-color 0.3s;
+}
+.code-block:hover { border-color: #00ff8844; }
+.code-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+}
+.code-lang {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.code-copy {
+  padding: 4px 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.code-copy:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+pre {
+  padding: 20px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--text-primary);
+}
+pre .c { color: #6a737d; }
+pre .k { color: #ff7b72; }
+pre .s { color: #a5d6ff; }
+pre .f { color: var(--accent2); }
+pre .v { color: var(--accent4); }
+pre .p { color: var(--accent); }
+pre .o { color: var(--accent3); }
+
+/* ===== CARDS ===== */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+}
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.card:hover { border-color: #00ff8844; transform: translateY(-2px); }
+.card:hover::before { opacity: 1; }
+.card-icon {
+  width: 44px; height: 44px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+.card-icon.green { background: #00ff8818; color: var(--accent); }
+.card-icon.blue { background: #38bdf818; color: var(--accent2); }
+.card-icon.purple { background: #a78bfa18; color: var(--accent3); }
+.card-icon.orange { background: #fb923c18; color: var(--accent4); }
+.card h3 {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+}
+.card p {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+/* ===== TABLE ===== */
+.table-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 20px 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+thead { background: var(--bg-elevated); }
+th {
+  padding: 14px 18px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+tr:last-child td { border-bottom: none; }
+tr:hover { background: #ffffff05; }
+td code {
+  font-family: var(--font-mono);
+  background: var(--bg-surface);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+/* ===== STEP BLOCKS ===== */
+.steps {
+  display: flex; flex-direction: column; gap: 24px;
+  position: relative;
+  padding-left: 40px;
+}
+.steps::before {
+  content: '';
+  position: absolute;
+  left: 15px; top: 0; bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--accent), var(--accent2), var(--accent3));
+  border-radius: 2px;
+}
+.step {
+  position: relative;
+}
+.step-num {
+  position: absolute;
+  left: -40px; top: 0;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 2px solid var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  z-index: 1;
+}
+.step h4 {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+.step p {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+/* ===== ACCORDION ===== */
+.accordion { display: flex; flex-direction: column; gap: 8px; }
+.accordion-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.3s;
+}
+.accordion-item.open { border-color: #00ff8844; }
+.accordion-header {
+  padding: 18px 24px;
+  background: var(--bg-card);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  transition: background 0.2s;
+}
+.accordion-header:hover { background: var(--bg-elevated); }
+.accordion-arrow {
+  color: var(--accent);
+  transition: transform 0.3s;
+  font-size: 18px;
+}
+.accordion-item.open .accordion-arrow { transform: rotate(180deg); }
+.accordion-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.4s ease;
+  background: var(--bg-surface);
+}
+.accordion-body-inner { padding: 20px 24px; }
+
+/* ===== FOOTER ===== */
+footer {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 60px;
+  border-top: 1px solid var(--border);
+}
+footer p {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+footer .accent-text { color: var(--accent); }
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== HIGHLIGHT BOX ===== */
+.highlight-box {
+  background: linear-gradient(135deg, #00ff8808, #38bdf808);
+  border: 1px solid #00ff8833;
+  border-radius: var(--radius);
+  padding: 24px;
+  margin: 20px 0;
+}
+.highlight-box h4 {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  margin-bottom: 10px;
+  font-size: 0.95rem;
+}
+.highlight-box p, .highlight-box li {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+/* ===== TWO COLUMN ===== */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+}
+@media (max-width: 900px) {
+  .two-col { grid-template-columns: 1fr; }
+}
+
+/* ===== INLINE CODE ===== */
+.inline-code {
+  font-family: var(--font-mono);
+  background: var(--bg-surface);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.88em;
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+
+/* ===== DIVIDER ===== */
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  margin: 50px 0;
+}
+
+/* ===== CHIP/TAG ===== */
+.chip {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  margin: 2px;
+}
+.chip.green { background: #00ff8818; color: var(--accent); border: 1px solid #00ff8833; }
+.chip.blue { background: #38bdf818; color: var(--accent2); border: 1px solid #38bdf833; }
+.chip.purple { background: #a78bfa18; color: var(--accent3); border: 1px solid #a78bfa33; }
+.chip.orange { background: #fb923c18; color: var(--accent4); border: 1px solid #fb923c33; }
+
+/* ===== USE CASE BLOCK ===== */
+.usecase {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  margin: 16px 0;
+  transition: border-color 0.3s;
+}
+.usecase:hover { border-color: #00ff8833; }
+.usecase-title {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 10px;
+}
+.usecase p {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  margin-bottom: 12px;
+}
+
+.max-w { max-width: 1200px; margin: 0 auto; width: 100%; }
+</style>
+</head>
+<body>
+
+<!-- BACKGROUND CANVAS -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- LANGUAGE TOGGLE -->
+<div class="lang-toggle">
+  <button class="lang-btn active" id="btn-en" onclick="setLang('en')">EN</button>
+  <button class="lang-btn" id="btn-ru" onclick="setLang('ru')">RU</button>
+</div>
+
+<!-- NAV DOTS -->
+<div class="nav-dots" id="nav-dots"></div>
+
+<!-- ============================================================ -->
+<!-- SECTION 1: HERO -->
+<!-- ============================================================ -->
+<section id="s-hero" class="hero" data-nav="TShark">
+  <div class="hero-badge">
+    <span class="dot"></span>
+    <span data-en="Wireshark CLI • Network Protocol Analyzer" data-ru="Wireshark CLI • Сетевой анализатор протоколов">Wireshark CLI • Network Protocol Analyzer</span>
+  </div>
+  <h1><span class="accent">T</span>Shark</h1>
+  <p class="hero-sub" data-en="The terminal-based network protocol analyzer from the Wireshark project. Capture, dissect, and analyze live network traffic or saved packet captures — all from the command line." data-ru="Терминальный сетевой анализатор протоколов из проекта Wireshark. Захватывайте, разбирайте и анализируйте сетевой трафик в реальном времени или сохранённые дампы пакетов — прямо из командной строки.">The terminal-based network protocol analyzer from the Wireshark project. Capture, dissect, and analyze live network traffic or saved packet captures — all from the command line.</p>
+
+  <div class="hero-terminal">
+    <div class="terminal-bar">
+      <span class="terminal-dot r"></span>
+      <span class="terminal-dot y"></span>
+      <span class="terminal-dot g"></span>
+      <span class="terminal-title">tshark — bash</span>
+    </div>
+    <div class="terminal-body" id="typed-terminal"></div>
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat-item">
+      <div class="stat-num" data-en="3000+" data-ru="3000+">3000+</div>
+      <div class="stat-label" data-en="Protocols Supported" data-ru="Поддерживаемых протоколов">Protocols Supported</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" data-en="20+" data-ru="20+">20+</div>
+      <div class="stat-label" data-en="Output Formats" data-ru="Форматов вывода">Output Formats</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" data-en="100%" data-ru="100%">100%</div>
+      <div class="stat-label" data-en="Free & Open Source" data-ru="Бесплатный и открытый">Free & Open Source</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" data-en="All OS" data-ru="Все ОС">All OS</div>
+      <div class="stat-label" data-en="Cross-Platform" data-ru="Кроссплатформенный">Cross-Platform</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: WHAT IS TSHARK -->
+<!-- ============================================================ -->
+<section id="s-about" data-nav="About">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Overview" data-ru="Обзор">Overview</div>
+      <h2 class="section-title" data-en="What is TShark?" data-ru="Что такое TShark?">What is TShark?</h2>
+      <p class="section-desc" data-en="TShark is the command-line counterpart of Wireshark, the world's most widely used network protocol analyzer. It provides the same deep inspection capabilities without requiring a graphical interface, making it ideal for servers, scripts, and automated workflows." data-ru="TShark — это консольный аналог Wireshark, самого популярного в мире анализатора сетевых протоколов. Он предоставляет те же возможности глубокого анализа без графического интерфейса, что делает его идеальным для серверов, скриптов и автоматизированных процессов.">TShark is the command-line counterpart of Wireshark, the world's most widely used network protocol analyzer. It provides the same deep inspection capabilities without requiring a graphical interface, making it ideal for servers, scripts, and automated workflows.</p>
+    </div>
+
+    <div class="cards-grid reveal">
+      <div class="card">
+        <div class="card-icon green">🔬</div>
+        <h3 data-en="Deep Packet Inspection" data-ru="Глубокий анализ пакетов">Deep Packet Inspection</h3>
+        <p data-en="Dissects packets at every layer of the network stack, from Ethernet frames to application-layer protocols like HTTP, DNS, TLS, and thousands more." data-ru="Разбирает пакеты на каждом уровне сетевого стека — от кадров Ethernet до протоколов прикладного уровня: HTTP, DNS, TLS и тысяч других.">Dissects packets at every layer of the network stack, from Ethernet frames to application-layer protocols like HTTP, DNS, TLS, and thousands more.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon blue">⚡</div>
+        <h3 data-en="Live Capture & Offline Analysis" data-ru="Захват в реальном времени и офлайн-анализ">Live Capture & Offline Analysis</h3>
+        <p data-en="Capture packets directly from network interfaces in real time, or read previously saved .pcap and .pcapng files for post-mortem analysis." data-ru="Захватывайте пакеты непосредственно с сетевых интерфейсов в реальном времени или читайте ранее сохранённые файлы .pcap и .pcapng для анализа.">Capture packets directly from network interfaces in real time, or read previously saved .pcap and .pcapng files for post-mortem analysis.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon purple">🤖</div>
+        <h3 data-en="Scriptable & Automatable" data-ru="Скриптуемый и автоматизируемый">Scriptable & Automatable</h3>
+        <p data-en="Designed for integration into shell scripts, CI/CD pipelines, cron jobs, and monitoring systems. Pipe output to grep, awk, sort, uniq, and other tools." data-ru="Разработан для интеграции в shell-скрипты, CI/CD пайплайны, cron-задачи и системы мониторинга. Выводите данные в grep, awk, sort, uniq и другие утилиты.">Designed for integration into shell scripts, CI/CD pipelines, cron jobs, and monitoring systems. Pipe output to grep, awk, sort, uniq, and other tools.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon orange">📊</div>
+        <h3 data-en="Flexible Output Formats" data-ru="Гибкие форматы вывода">Flexible Output Formats</h3>
+        <p data-en="Export data as plain text, JSON, PDML (XML), CSV, PostScript, or extract specific fields for custom reporting and processing." data-ru="Экспортируйте данные в виде текста, JSON, PDML (XML), CSV, PostScript или извлекайте определённые поля для создания пользовательских отчётов.">Export data as plain text, JSON, PDML (XML), CSV, PostScript, or extract specific fields for custom reporting and processing.</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="highlight-box reveal">
+      <h4 data-en="💡 TShark vs Wireshark vs tcpdump" data-ru="💡 TShark vs Wireshark vs tcpdump">💡 TShark vs Wireshark vs tcpdump</h4>
+      <p data-en="TShark uses the same dissection engine and display filter syntax as Wireshark, but runs entirely in the terminal. Compared to tcpdump, TShark offers far more protocol dissectors and richer filtering capabilities. Think of it as: tcpdump for quick packet dumps, TShark for deep protocol analysis, and Wireshark when you need the visual GUI." data-ru="TShark использует тот же движок разбора и синтаксис фильтров отображения, что и Wireshark, но работает целиком в терминале. По сравнению с tcpdump, TShark предлагает гораздо больше диссекторов протоколов и более богатые возможности фильтрации. Представьте это так: tcpdump — для быстрого дампа пакетов, TShark — для глубокого анализа протоколов, Wireshark — когда нужен графический интерфейс.">TShark uses the same dissection engine and display filter syntax as Wireshark, but runs entirely in the terminal. Compared to tcpdump, TShark offers far more protocol dissectors and richer filtering capabilities. Think of it as: tcpdump for quick packet dumps, TShark for deep protocol analysis, and Wireshark when you need the visual GUI.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 3: INSTALLATION -->
+<!-- ============================================================ -->
+<section id="s-install" data-nav="Install">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Setup" data-ru="Установка">Setup</div>
+      <h2 class="section-title" data-en="Installation" data-ru="Установка">Installation</h2>
+      <p class="section-desc" data-en="TShark is bundled with Wireshark on all platforms. Below are step-by-step instructions for Linux and Windows." data-ru="TShark поставляется вместе с Wireshark на всех платформах. Ниже приведены пошаговые инструкции для Linux и Windows.">TShark is bundled with Wireshark on all platforms. Below are step-by-step instructions for Linux and Windows.</p>
+    </div>
+
+    <div class="tabs reveal">
+      <button class="tab active" onclick="switchTab(this, 'linux')" data-en="🐧 Linux" data-ru="🐧 Linux">🐧 Linux</button>
+      <button class="tab" onclick="switchTab(this, 'windows')" data-en="🪟 Windows" data-ru="🪟 Windows">🪟 Windows</button>
+    </div>
+
+    <!-- LINUX TAB -->
+    <div class="tab-content active" id="tab-linux">
+      <div class="two-col reveal">
+        <div>
+          <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin-bottom:16px;" data-en="Debian / Ubuntu / Kali" data-ru="Debian / Ubuntu / Kali">Debian / Ubuntu / Kali</h3>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Install the full Wireshark suite (includes TShark)</span>
+<span class="k">sudo</span> apt update
+<span class="k">sudo</span> apt install wireshark -y
+
+<span class="c"># Or install TShark only (no GUI)</span>
+<span class="k">sudo</span> apt install tshark -y
+
+<span class="c"># Verify installation</span>
+tshark --version
+
+<span class="c"># Allow non-root capture (optional)</span>
+<span class="k">sudo</span> dpkg-reconfigure wireshark-common
+<span class="k">sudo</span> usermod -aG wireshark <span class="v">$USER</span>
+<span class="c"># Log out and back in for group changes</span></pre>
+          </div>
+
+          <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin:24px 0 16px;" data-en="RHEL / CentOS / Fedora" data-ru="RHEL / CentOS / Fedora">RHEL / CentOS / Fedora</h3>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Fedora</span>
+<span class="k">sudo</span> dnf install wireshark-cli -y
+
+<span class="c"># CentOS / RHEL (enable EPEL first)</span>
+<span class="k">sudo</span> yum install epel-release -y
+<span class="k">sudo</span> yum install wireshark -y
+
+<span class="c"># Verify</span>
+tshark --version</pre>
+          </div>
+
+          <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin:24px 0 16px;" data-en="Arch Linux" data-ru="Arch Linux">Arch Linux</h3>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="k">sudo</span> pacman -S wireshark-cli</pre>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin-bottom:16px;" data-en="Post-Install Configuration" data-ru="Настройка после установки">Post-Install Configuration</h3>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <h4 data-en="Verify the binary location" data-ru="Проверьте расположение бинарника">Verify the binary location</h4>
+              <p><span class="inline-code">which tshark</span> → <span data-en="typically" data-ru="обычно">typically</span> <span class="inline-code">/usr/bin/tshark</span> <span data-en="or" data-ru="или">or</span> <span class="inline-code">/usr/sbin/tshark</span></p>
+            </div>
+            <div class="step">
+              <div class="step-num">2</div>
+              <h4 data-en="Set capture permissions" data-ru="Настройте права захвата">Set capture permissions</h4>
+              <p data-en="Add your user to the 'wireshark' group to capture packets without root. On some systems you may also need to set capabilities on dumpcap:" data-ru="Добавьте пользователя в группу 'wireshark' для захвата пакетов без root. В некоторых системах также нужно настроить capabilities для dumpcap:">Add your user to the 'wireshark' group to capture packets without root. On some systems you may also need to set capabilities on dumpcap:</p>
+              <div class="code-block">
+                <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+                <pre><span class="k">sudo</span> setcap cap_net_raw,cap_net_admin+eip \
+  <span class="s">/usr/bin/dumpcap</span></pre>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">3</div>
+              <h4 data-en="List available interfaces" data-ru="Список доступных интерфейсов">List available interfaces</h4>
+              <div class="code-block">
+                <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+                <pre>tshark -D
+<span class="c"># Output example:</span>
+<span class="c"># 1. eth0</span>
+<span class="c"># 2. lo (Loopback)</span>
+<span class="c"># 3. wlan0</span>
+<span class="c"># 4. any (Pseudo-device)</span></pre>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">4</div>
+              <h4 data-en="Run a quick test capture" data-ru="Выполните тестовый захват">Run a quick test capture</h4>
+              <div class="code-block">
+                <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+                <pre>tshark -i eth0 -c <span class="v">10</span>
+<span class="c"># Captures 10 packets from eth0</span></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WINDOWS TAB -->
+    <div class="tab-content" id="tab-windows">
+      <div class="two-col reveal">
+        <div>
+          <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin-bottom:16px;" data-en="GUI Installer (Recommended)" data-ru="GUI-установщик (рекомендуется)">GUI Installer (Recommended)</h3>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <h4 data-en="Download Wireshark" data-ru="Скачайте Wireshark">Download Wireshark</h4>
+              <p data-en="Go to wireshark.org/download and download the Windows x64 installer (.exe). TShark is included by default as a component." data-ru="Перейдите на wireshark.org/download и скачайте установщик для Windows x64 (.exe). TShark включён по умолчанию как компонент.">Go to wireshark.org/download and download the Windows x64 installer (.exe). TShark is included by default as a component.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">2</div>
+              <h4 data-en="Run the installer" data-ru="Запустите установщик">Run the installer</h4>
+              <p data-en="Make sure the 'TShark' component is checked during installation. Also install Npcap (the packet capture driver for Windows) when prompted." data-ru="Убедитесь, что компонент 'TShark' отмечен во время установки. Также установите Npcap (драйвер захвата пакетов для Windows), когда появится запрос.">Make sure the 'TShark' component is checked during installation. Also install Npcap (the packet capture driver for Windows) when prompted.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">3</div>
+              <h4 data-en="Add to PATH" data-ru="Добавьте в PATH">Add to PATH</h4>
+              <p data-en="Add the Wireshark directory to your system PATH to run tshark from any command prompt:" data-ru="Добавьте каталог Wireshark в системный PATH для запуска tshark из любой командной строки:">Add the Wireshark directory to your system PATH to run tshark from any command prompt:</p>
+              <div class="code-block">
+                <div class="code-header"><span class="code-lang">path</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+                <pre>C:\Program Files\Wireshark\</pre>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">4</div>
+              <h4 data-en="Verify in CMD or PowerShell" data-ru="Проверьте в CMD или PowerShell">Verify in CMD or PowerShell</h4>
+              <div class="code-block">
+                <div class="code-header"><span class="code-lang">cmd</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+                <pre>tshark --version
+tshark -D</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin-bottom:16px;" data-en="Silent / CLI Install" data-ru="Тихая / CLI установка">Silent / CLI Install</h3>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">cmd</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c">REM Silent install with default settings</span>
+Wireshark-win64-4.x.x.exe /S
+
+<span class="c">REM Install using Chocolatey (package manager)</span>
+choco install wireshark -y
+
+<span class="c">REM Install using winget</span>
+winget install WiresharkFoundation.Wireshark</pre>
+          </div>
+
+          <div class="highlight-box" style="margin-top:24px;">
+            <h4 data-en="⚠️ Important: Npcap Driver" data-ru="⚠️ Важно: драйвер Npcap">⚠️ Important: Npcap Driver</h4>
+            <p data-en="Windows requires the Npcap driver for live packet capture. If TShark can't see interfaces, download and install Npcap separately from npcap.com. During Npcap installation, enable 'Install Npcap in WinPcap API-compatible Mode' for broadest compatibility." data-ru="Windows требует драйвер Npcap для захвата пакетов в реальном времени. Если TShark не видит интерфейсы, скачайте и установите Npcap отдельно с npcap.com. При установке Npcap включите «Установить Npcap в режиме совместимости с WinPcap API» для максимальной совместимости.">Windows requires the Npcap driver for live packet capture. If TShark can't see interfaces, download and install Npcap separately from npcap.com. During Npcap installation, enable 'Install Npcap in WinPcap API-compatible Mode' for broadest compatibility.</p>
+          </div>
+
+          <div class="highlight-box" style="margin-top:16px;">
+            <h4 data-en="💡 Running as Administrator" data-ru="💡 Запуск от администратора">💡 Running as Administrator</h4>
+            <p data-en="On Windows, you typically need to run your terminal as Administrator to capture live traffic. Right-click CMD or PowerShell → 'Run as administrator'." data-ru="На Windows обычно нужно запускать терминал от имени Администратора для захвата трафика. Правый клик по CMD или PowerShell → «Запуск от имени администратора».">On Windows, you typically need to run your terminal as Administrator to capture live traffic. Right-click CMD or PowerShell → 'Run as administrator'.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 4: CORE OPTIONS -->
+<!-- ============================================================ -->
+<section id="s-options" data-nav="Options">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Reference" data-ru="Справочник">Reference</div>
+      <h2 class="section-title" data-en="Command-Line Options" data-ru="Параметры командной строки">Command-Line Options</h2>
+      <p class="section-desc" data-en="TShark has dozens of options. Below is a comprehensive reference organized by category." data-ru="TShark имеет десятки параметров. Ниже приведён полный справочник, организованный по категориям.">TShark has dozens of options. Below is a comprehensive reference organized by category.</p>
+    </div>
+
+    <div class="accordion reveal">
+      <!-- Capture Options -->
+      <div class="accordion-item open">
+        <div class="accordion-header" onclick="toggleAccordion(this)">
+          <span data-en="📡 Capture Options" data-ru="📡 Параметры захвата">📡 Capture Options</span>
+          <span class="accordion-arrow">▼</span>
+        </div>
+        <div class="accordion-body" style="max-height:2000px;">
+          <div class="accordion-body-inner">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr>
+                  <th data-en="Option" data-ru="Параметр">Option</th>
+                  <th data-en="Description" data-ru="Описание">Description</th>
+                  <th data-en="Example" data-ru="Пример">Example</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><code>-i &lt;iface&gt;</code></td><td data-en="Specify network interface to capture on" data-ru="Указать сетевой интерфейс для захвата">Specify network interface to capture on</td><td><code>tshark -i eth0</code></td></tr>
+                  <tr><td><code>-D</code></td><td data-en="List all available capture interfaces" data-ru="Список всех доступных интерфейсов">List all available capture interfaces</td><td><code>tshark -D</code></td></tr>
+                  <tr><td><code>-c &lt;n&gt;</code></td><td data-en="Stop capture after n packets" data-ru="Остановить захват после n пакетов">Stop capture after n packets</td><td><code>tshark -i eth0 -c 100</code></td></tr>
+                  <tr><td><code>-a &lt;cond&gt;</code></td><td data-en="Autostop condition (duration, filesize, files, packets)" data-ru="Условие автоостановки (duration, filesize, files, packets)">Autostop condition (duration, filesize, files, packets)</td><td><code>tshark -i eth0 -a duration:60</code></td></tr>
+                  <tr><td><code>-b &lt;cond&gt;</code></td><td data-en="Ring buffer: rotate capture files" data-ru="Кольцевой буфер: ротация файлов захвата">Ring buffer: rotate capture files</td><td><code>tshark -i eth0 -b filesize:1024 -b files:5</code></td></tr>
+                  <tr><td><code>-f &lt;filter&gt;</code></td><td data-en="BPF capture filter (applied at kernel level)" data-ru="BPF фильтр захвата (на уровне ядра)">BPF capture filter (applied at kernel level)</td><td><code>tshark -i eth0 -f "port 80"</code></td></tr>
+                  <tr><td><code>-s &lt;len&gt;</code></td><td data-en="Snapshot length (bytes per packet)" data-ru="Длина снимка (байт на пакет)">Snapshot length (bytes per packet)</td><td><code>tshark -i eth0 -s 128</code></td></tr>
+                  <tr><td><code>-p</code></td><td data-en="Don't capture in promiscuous mode" data-ru="Не захватывать в неразборчивом режиме">Don't capture in promiscuous mode</td><td><code>tshark -i eth0 -p</code></td></tr>
+                  <tr><td><code>-B &lt;size&gt;</code></td><td data-en="Set capture buffer size in MiB" data-ru="Размер буфера захвата в МиБ">Set capture buffer size in MiB</td><td><code>tshark -i eth0 -B 4</code></td></tr>
+                  <tr><td><code>-I</code></td><td data-en="Capture in monitor mode (WiFi)" data-ru="Захват в режиме монитора (WiFi)">Capture in monitor mode (WiFi)</td><td><code>tshark -i wlan0 -I</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input / Output -->
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(this)">
+          <span data-en="💾 Input / Output Options" data-ru="💾 Параметры ввода/вывода">💾 Input / Output Options</span>
+          <span class="accordion-arrow">▼</span>
+        </div>
+        <div class="accordion-body">
+          <div class="accordion-body-inner">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr>
+                  <th data-en="Option" data-ru="Параметр">Option</th>
+                  <th data-en="Description" data-ru="Описание">Description</th>
+                  <th data-en="Example" data-ru="Пример">Example</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><code>-r &lt;file&gt;</code></td><td data-en="Read packets from a capture file" data-ru="Чтение пакетов из файла">Read packets from a capture file</td><td><code>tshark -r capture.pcap</code></td></tr>
+                  <tr><td><code>-w &lt;file&gt;</code></td><td data-en="Write raw packets to an output file" data-ru="Запись сырых пакетов в файл">Write raw packets to an output file</td><td><code>tshark -i eth0 -w output.pcapng</code></td></tr>
+                  <tr><td><code>-F &lt;format&gt;</code></td><td data-en="Set output file format (pcap, pcapng, etc.)" data-ru="Формат выходного файла (pcap, pcapng и т.д.)">Set output file format (pcap, pcapng, etc.)</td><td><code>tshark -i eth0 -F pcap -w out.pcap</code></td></tr>
+                  <tr><td><code>-V</code></td><td data-en="Show full packet tree (verbose details)" data-ru="Показать полное дерево пакета (подробности)">Show full packet tree (verbose details)</td><td><code>tshark -r file.pcap -V</code></td></tr>
+                  <tr><td><code>-O &lt;proto&gt;</code></td><td data-en="Show details only for specific protocols" data-ru="Подробности только для указанных протоколов">Show details only for specific protocols</td><td><code>tshark -r file.pcap -O http,dns</code></td></tr>
+                  <tr><td><code>-P</code></td><td data-en="Print summary even when writing to file" data-ru="Вывести сводку даже при записи в файл">Print summary even when writing to file</td><td><code>tshark -i eth0 -w out.pcap -P</code></td></tr>
+                  <tr><td><code>-x</code></td><td data-en="Print hex and ASCII dump of each packet" data-ru="Вывести hex и ASCII дамп каждого пакета">Print hex and ASCII dump of each packet</td><td><code>tshark -r file.pcap -x</code></td></tr>
+                  <tr><td><code>--color</code></td><td data-en="Colorize output like Wireshark GUI" data-ru="Раскрасить вывод как в Wireshark GUI">Colorize output like Wireshark GUI</td><td><code>tshark -i eth0 --color</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Display/Read Filters -->
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(this)">
+          <span data-en="🔍 Filter Options" data-ru="🔍 Параметры фильтрации">🔍 Filter Options</span>
+          <span class="accordion-arrow">▼</span>
+        </div>
+        <div class="accordion-body">
+          <div class="accordion-body-inner">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr>
+                  <th data-en="Option" data-ru="Параметр">Option</th>
+                  <th data-en="Description" data-ru="Описание">Description</th>
+                  <th data-en="Example" data-ru="Пример">Example</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><code>-Y &lt;filter&gt;</code></td><td data-en="Display filter (Wireshark filter syntax)" data-ru="Фильтр отображения (синтаксис Wireshark)">Display filter (Wireshark filter syntax)</td><td><code>tshark -r file.pcap -Y "http.request"</code></td></tr>
+                  <tr><td><code>-f &lt;filter&gt;</code></td><td data-en="Capture filter (BPF syntax, more efficient)" data-ru="Фильтр захвата (BPF синтаксис, эффективнее)">Capture filter (BPF syntax, more efficient)</td><td><code>tshark -i eth0 -f "host 10.0.0.1"</code></td></tr>
+                  <tr><td><code>-2</code></td><td data-en="Two-pass analysis for dependent filters" data-ru="Двухпроходный анализ для зависимых фильтров">Two-pass analysis for dependent filters</td><td><code>tshark -r file.pcap -2 -R "tcp.analysis.retransmission"</code></td></tr>
+                  <tr><td><code>-R &lt;filter&gt;</code></td><td data-en="Read filter (requires -2 two-pass mode)" data-ru="Фильтр чтения (требует -2 двухпроходный режим)">Read filter (requires -2 two-pass mode)</td><td><code>tshark -r file.pcap -2 -R "dns"</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Output Format -->
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(this)">
+          <span data-en="📤 Output Format Options (-T)" data-ru="📤 Параметры формата вывода (-T)">📤 Output Format Options (-T)</span>
+          <span class="accordion-arrow">▼</span>
+        </div>
+        <div class="accordion-body">
+          <div class="accordion-body-inner">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr>
+                  <th data-en="Format" data-ru="Формат">Format</th>
+                  <th data-en="Description" data-ru="Описание">Description</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><code>-T text</code></td><td data-en="Default human-readable text output" data-ru="Текстовый вывод по умолчанию">Default human-readable text output</td></tr>
+                  <tr><td><code>-T fields</code></td><td data-en="Print only specific fields (requires -e)" data-ru="Вывести только указанные поля (требует -e)">Print only specific fields (requires -e)</td></tr>
+                  <tr><td><code>-T json</code></td><td data-en="JSON formatted output" data-ru="Вывод в формате JSON">JSON formatted output</td></tr>
+                  <tr><td><code>-T jsonraw</code></td><td data-en="JSON with raw hex values" data-ru="JSON с сырыми hex-значениями">JSON with raw hex values</td></tr>
+                  <tr><td><code>-T pdml</code></td><td data-en="Packet Details Markup Language (XML)" data-ru="Packet Details Markup Language (XML)">Packet Details Markup Language (XML)</td></tr>
+                  <tr><td><code>-T psml</code></td><td data-en="Packet Summary Markup Language (XML)" data-ru="Packet Summary Markup Language (XML)">Packet Summary Markup Language (XML)</td></tr>
+                  <tr><td><code>-T ek</code></td><td data-en="Elasticsearch bulk-import format (newline-delimited JSON)" data-ru="Формат для импорта в Elasticsearch (JSON с разделением по строкам)">Elasticsearch bulk-import format (newline-delimited JSON)</td></tr>
+                  <tr><td><code>-T tabs</code></td><td data-en="Tab-separated summary" data-ru="Сводка с разделением табуляцией">Tab-separated summary</td></tr>
+                  <tr><td><code>-T ps</code></td><td data-en="PostScript output" data-ru="Вывод в PostScript">PostScript output</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="code-block" style="margin-top:16px;">
+              <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+              <pre><span class="c"># Extract specific fields</span>
+tshark -r capture.pcap <span class="f">-T fields</span> \
+  <span class="f">-e</span> ip.src <span class="f">-e</span> ip.dst <span class="f">-e</span> tcp.port \
+  <span class="f">-E header=y</span> <span class="f">-E separator=,</span>
+
+<span class="c"># JSON output for scripting</span>
+tshark -r capture.pcap <span class="f">-T json</span> > packets.json
+
+<span class="c"># Elasticsearch bulk format</span>
+tshark -r capture.pcap <span class="f">-T ek</span> > packets.ndjson</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Statistics -->
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(this)">
+          <span data-en="📊 Statistics Options (-z)" data-ru="📊 Параметры статистики (-z)">📊 Statistics Options (-z)</span>
+          <span class="accordion-arrow">▼</span>
+        </div>
+        <div class="accordion-body">
+          <div class="accordion-body-inner">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr>
+                  <th data-en="Option" data-ru="Параметр">Option</th>
+                  <th data-en="Description" data-ru="Описание">Description</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><code>-z io,stat,&lt;interval&gt;</code></td><td data-en="I/O statistics at regular intervals" data-ru="Статистика ввода/вывода через регулярные интервалы">I/O statistics at regular intervals</td></tr>
+                  <tr><td><code>-z conv,tcp</code></td><td data-en="TCP conversation statistics" data-ru="Статистика TCP-соединений">TCP conversation statistics</td></tr>
+                  <tr><td><code>-z conv,ip</code></td><td data-en="IP conversation statistics" data-ru="Статистика IP-соединений">IP conversation statistics</td></tr>
+                  <tr><td><code>-z endpoints,tcp</code></td><td data-en="TCP endpoint statistics" data-ru="Статистика TCP-конечных точек">TCP endpoint statistics</td></tr>
+                  <tr><td><code>-z http,tree</code></td><td data-en="HTTP request/response statistics tree" data-ru="Дерево статистики HTTP запросов/ответов">HTTP request/response statistics tree</td></tr>
+                  <tr><td><code>-z http_req,tree</code></td><td data-en="HTTP request distribution by server" data-ru="Распределение HTTP-запросов по серверам">HTTP request distribution by server</td></tr>
+                  <tr><td><code>-z dns,tree</code></td><td data-en="DNS query/response statistics" data-ru="Статистика DNS-запросов/ответов">DNS query/response statistics</td></tr>
+                  <tr><td><code>-z expert</code></td><td data-en="Expert info (errors, warnings, notes)" data-ru="Экспертная информация (ошибки, предупреждения)">Expert info (errors, warnings, notes)</td></tr>
+                  <tr><td><code>-z follow,tcp,ascii,&lt;idx&gt;</code></td><td data-en="Follow a TCP stream" data-ru="Следовать за TCP-потоком">Follow a TCP stream</td></tr>
+                  <tr><td><code>-z protocol,tree</code></td><td data-en="Protocol hierarchy statistics" data-ru="Статистика иерархии протоколов">Protocol hierarchy statistics</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced -->
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(this)">
+          <span data-en="⚙️ Advanced Options" data-ru="⚙️ Дополнительные параметры">⚙️ Advanced Options</span>
+          <span class="accordion-arrow">▼</span>
+        </div>
+        <div class="accordion-body">
+          <div class="accordion-body-inner">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr>
+                  <th data-en="Option" data-ru="Параметр">Option</th>
+                  <th data-en="Description" data-ru="Описание">Description</th>
+                </tr></thead>
+                <tbody>
+                  <tr><td><code>-n</code></td><td data-en="Disable all name resolution (faster)" data-ru="Отключить разрешение имён (быстрее)">Disable all name resolution (faster)</td></tr>
+                  <tr><td><code>-N &lt;flags&gt;</code></td><td data-en="Enable specific name resolution (m=MAC, n=network, t=transport, d=DNS)" data-ru="Включить определённое разрешение имён (m=MAC, n=сеть, t=транспорт, d=DNS)">Enable specific name resolution (m=MAC, n=network, t=transport, d=DNS)</td></tr>
+                  <tr><td><code>-t &lt;format&gt;</code></td><td data-en="Set timestamp format (ad=absolute date, r=relative, d=delta)" data-ru="Формат временных меток (ad=абсолютная дата, r=относительный, d=дельта)">Set timestamp format (ad=absolute date, r=relative, d=delta)</td></tr>
+                  <tr><td><code>-q</code></td><td data-en="Quiet mode: only show statistics, not packet lines" data-ru="Тихий режим: показать только статистику">Quiet mode: only show statistics, not packet lines</td></tr>
+                  <tr><td><code>-l</code></td><td data-en="Flush stdout after each packet (for piping)" data-ru="Сбрасывать stdout после каждого пакета (для пайпов)">Flush stdout after each packet (for piping)</td></tr>
+                  <tr><td><code>-G &lt;report&gt;</code></td><td data-en="Generate glossary/report (fields, protocols, values, etc.)" data-ru="Сгенерировать глоссарий/отчёт (поля, протоколы, значения и т.д.)">Generate glossary/report (fields, protocols, values, etc.)</td></tr>
+                  <tr><td><code>--export-objects &lt;proto&gt;,&lt;dir&gt;</code></td><td data-en="Export reassembled objects (http, smb, dicom, tftp, imf)" data-ru="Экспорт собранных объектов (http, smb, dicom, tftp, imf)">Export reassembled objects (http, smb, dicom, tftp, imf)</td></tr>
+                  <tr><td><code>--disable-protocol &lt;proto&gt;</code></td><td data-en="Disable dissection of a specific protocol" data-ru="Отключить разбор конкретного протокола">Disable dissection of a specific protocol</td></tr>
+                  <tr><td><code>--enable-heuristic &lt;name&gt;</code></td><td data-en="Enable a heuristic dissector" data-ru="Включить эвристический диссектор">Enable a heuristic dissector</td></tr>
+                  <tr><td><code>-o &lt;pref:value&gt;</code></td><td data-en="Override a preference setting" data-ru="Переопределить настройку">Override a preference setting</td></tr>
+                  <tr><td><code>-K &lt;keytab&gt;</code></td><td data-en="Kerberos keytab file for decryption" data-ru="Файл keytab Kerberos для расшифровки">Kerberos keytab file for decryption</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 5: FILTERS DEEP DIVE -->
+<!-- ============================================================ -->
+<section id="s-filters" data-nav="Filters">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Deep Dive" data-ru="Подробнее">Deep Dive</div>
+      <h2 class="section-title" data-en="Capture vs Display Filters" data-ru="Фильтры захвата и отображения">Capture vs Display Filters</h2>
+      <p class="section-desc" data-en="Understanding the two filter types is crucial. Capture filters (BPF) are applied at the kernel level and are far more efficient. Display filters are applied after capture and support the full Wireshark filter syntax." data-ru="Понимание двух типов фильтров критически важно. Фильтры захвата (BPF) применяются на уровне ядра и гораздо эффективнее. Фильтры отображения применяются после захвата и поддерживают полный синтаксис фильтров Wireshark.">Understanding the two filter types is crucial. Capture filters (BPF) are applied at the kernel level and are far more efficient. Display filters are applied after capture and support the full Wireshark filter syntax.</p>
+    </div>
+
+    <div class="two-col reveal">
+      <div>
+        <h3 style="font-family:var(--font-mono);color:var(--accent);margin-bottom:16px;">
+          <span data-en="Capture Filters (-f)" data-ru="Фильтры захвата (-f)">Capture Filters (-f)</span>
+          <span class="chip green">BPF syntax</span>
+        </h3>
+        <p style="color:var(--text-secondary);margin-bottom:16px;" data-en="Applied before packets are processed. Uses Berkeley Packet Filter syntax. More efficient but less expressive." data-ru="Применяются до обработки пакетов. Используют синтаксис Berkeley Packet Filter. Более эффективные, но менее выразительные.">Applied before packets are processed. Uses Berkeley Packet Filter syntax. More efficient but less expressive.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+          <pre><span class="c"># Capture only TCP traffic on port 80</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"tcp port 80"</span>
+
+<span class="c"># Capture traffic to/from a specific host</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"host 192.168.1.100"</span>
+
+<span class="c"># Capture DNS traffic only</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"port 53"</span>
+
+<span class="c"># Capture traffic from a subnet</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"net 10.0.0.0/24"</span>
+
+<span class="c"># Capture non-HTTP, non-HTTPS traffic</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"not port 80 and not port 443"</span>
+
+<span class="c"># Capture only SYN packets</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"tcp[tcpflags] & (tcp-syn) != 0"</span>
+
+<span class="c"># Capture ICMP traffic</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"icmp"</span>
+
+<span class="c"># Capture by port range</span>
+tshark -i eth0 <span class="f">-f</span> <span class="s">"portrange 8000-9000"</span></pre>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-family:var(--font-mono);color:var(--accent2);margin-bottom:16px;">
+          <span data-en="Display Filters (-Y)" data-ru="Фильтры отображения (-Y)">Display Filters (-Y)</span>
+          <span class="chip blue">Wireshark syntax</span>
+        </h3>
+        <p style="color:var(--text-secondary);margin-bottom:16px;" data-en="Applied after capture/reading. Uses Wireshark display filter syntax. Supports protocol-specific fields and complex expressions." data-ru="Применяются после захвата/чтения. Используют синтаксис фильтров отображения Wireshark. Поддерживают поля протоколов и сложные выражения.">Applied after capture/reading. Uses Wireshark display filter syntax. Supports protocol-specific fields and complex expressions.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+          <pre><span class="c"># Show only HTTP requests</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"http.request"</span>
+
+<span class="c"># Filter by source IP</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"ip.src == 10.0.0.5"</span>
+
+<span class="c"># DNS queries for a specific domain</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"dns.qry.name contains \"google\""</span>
+
+<span class="c"># TCP retransmissions (troubleshooting)</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"tcp.analysis.retransmission"</span>
+
+<span class="c"># HTTP response codes 4xx and 5xx</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"http.response.code >= 400"</span>
+
+<span class="c"># TLS handshake packets</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"tls.handshake"</span>
+
+<span class="c"># Packets larger than 1000 bytes</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"frame.len > 1000"</span>
+
+<span class="c"># Combine: HTTP POST from specific IP</span>
+tshark -r file.pcap <span class="f">-Y</span> <span class="s">"http.request.method == POST &amp;&amp; ip.src == 10.0.0.5"</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 6: USE CASES -->
+<!-- ============================================================ -->
+<section id="s-usecases" data-nav="Use Cases">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Practical" data-ru="Практика">Practical</div>
+      <h2 class="section-title" data-en="Real-World Use Cases" data-ru="Реальные сценарии использования">Real-World Use Cases</h2>
+      <p class="section-desc" data-en="Practical examples demonstrating how security professionals, network engineers, and developers use TShark in production." data-ru="Практические примеры, демонстрирующие как профессионалы в области безопасности, сетевые инженеры и разработчики используют TShark.">Practical examples demonstrating how security professionals, network engineers, and developers use TShark in production.</p>
+    </div>
+
+    <!-- UC1 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip green">Security</span> <span data-en="Detect Suspicious DNS Activity" data-ru="Обнаружение подозрительной DNS-активности">Detect Suspicious DNS Activity</span></div>
+      <p data-en="Monitor DNS queries to detect data exfiltration, domain generation algorithms (DGAs), and connections to known malicious domains." data-ru="Мониторинг DNS-запросов для обнаружения утечки данных, алгоритмов генерации доменов (DGA) и подключений к вредоносным доменам.">Monitor DNS queries to detect data exfiltration, domain generation algorithms (DGAs), and connections to known malicious domains.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Extract all queried domain names</span>
+tshark -r traffic.pcap -Y <span class="s">"dns.qry.type == 1"</span> \
+  -T fields -e dns.qry.name | sort | uniq -c | sort -rn
+
+<span class="c"># Find unusually long DNS queries (possible exfiltration)</span>
+tshark -r traffic.pcap -Y <span class="s">"dns.qry.name and dns.qry.name.len > 50"</span> \
+  -T fields -e ip.src -e dns.qry.name
+
+<span class="c"># Monitor DNS in real time, alert on TXT records</span>
+tshark -i eth0 -Y <span class="s">"dns.qry.type == 16"</span> \
+  -T fields -e ip.src -e dns.qry.name -l</pre>
+      </div>
+    </div>
+
+    <!-- UC2 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip blue">Network</span> <span data-en="HTTP Traffic Analysis" data-ru="Анализ HTTP-трафика">HTTP Traffic Analysis</span></div>
+      <p data-en="Extract HTTP requests, user agents, URLs, and response codes to analyze web traffic patterns and detect anomalies." data-ru="Извлечение HTTP-запросов, пользовательских агентов, URL-адресов и кодов ответов для анализа паттернов веб-трафика и обнаружения аномалий.">Extract HTTP requests, user agents, URLs, and response codes to analyze web traffic patterns and detect anomalies.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Extract HTTP hosts and user agents</span>
+tshark -r capture.pcap -Y <span class="s">"http.request"</span> \
+  -T fields -e http.host -e http.user_agent \
+  | sort | uniq -c | sort -rn
+
+<span class="c"># List all requested URLs</span>
+tshark -r capture.pcap -Y <span class="s">"http.request"</span> \
+  -T fields -e http.request.full_uri
+
+<span class="c"># Find HTTP error responses</span>
+tshark -r capture.pcap -Y <span class="s">"http.response.code >= 400"</span> \
+  -T fields -e http.response.code -e http.request.uri
+
+<span class="c"># Extract all HTTP POST data</span>
+tshark -r capture.pcap -Y <span class="s">"http.request.method == POST"</span> \
+  -T fields -e http.host -e http.request.uri -e http.file_data</pre>
+      </div>
+    </div>
+
+    <!-- UC3 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip purple">Forensics</span> <span data-en="Extract Files from Captures" data-ru="Извлечение файлов из дампов">Extract Files from Captures</span></div>
+      <p data-en="Use TShark's export objects feature to reconstruct files transferred over HTTP, SMB, DICOM, TFTP, and IMF protocols." data-ru="Используйте функцию экспорта объектов TShark для восстановления файлов, переданных по протоколам HTTP, SMB, DICOM, TFTP и IMF.">Use TShark's export objects feature to reconstruct files transferred over HTTP, SMB, DICOM, TFTP, and IMF protocols.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Export all HTTP objects (images, scripts, html, etc.)</span>
+tshark -r capture.pcap --export-objects <span class="v">http,./exported_http/</span>
+
+<span class="c"># Export all SMB file transfers</span>
+tshark -r capture.pcap --export-objects <span class="v">smb,./exported_smb/</span>
+
+<span class="c"># Export TFTP transfers</span>
+tshark -r capture.pcap --export-objects <span class="v">tftp,./exported_tftp/</span>
+
+<span class="c"># Export email attachments (IMF)</span>
+tshark -r capture.pcap --export-objects <span class="v">imf,./exported_email/</span></pre>
+      </div>
+    </div>
+
+    <!-- UC4 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip orange">DevOps</span> <span data-en="Performance Troubleshooting" data-ru="Устранение проблем производительности">Performance Troubleshooting</span></div>
+      <p data-en="Identify TCP retransmissions, high latency connections, window size issues, and other performance bottlenecks." data-ru="Выявление повторных передач TCP, соединений с высокой задержкой, проблем с размером окна и других узких мест производительности.">Identify TCP retransmissions, high latency connections, window size issues, and other performance bottlenecks.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Count TCP retransmissions</span>
+tshark -r capture.pcap -Y <span class="s">"tcp.analysis.retransmission"</span> | wc -l
+
+<span class="c"># Show TCP conversations with stats</span>
+tshark -r capture.pcap -q -z <span class="v">conv,tcp</span>
+
+<span class="c"># I/O statistics per second</span>
+tshark -r capture.pcap -q -z <span class="v">io,stat,1</span>
+
+<span class="c"># Show expert info (errors and warnings)</span>
+tshark -r capture.pcap -q -z <span class="v">expert</span>
+
+<span class="c"># Find slow DNS responses (> 500ms)</span>
+tshark -r capture.pcap -Y <span class="s">"dns.time > 0.5"</span> \
+  -T fields -e dns.qry.name -e dns.time
+
+<span class="c"># Protocol distribution breakdown</span>
+tshark -r capture.pcap -q -z <span class="v">io,phs</span></pre>
+      </div>
+    </div>
+
+    <!-- UC5 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip green">Security</span> <span data-en="TLS/SSL Analysis" data-ru="Анализ TLS/SSL">TLS/SSL Analysis</span></div>
+      <p data-en="Inspect TLS handshakes, cipher suites, certificate details, and detect weak or outdated encryption." data-ru="Анализ TLS-рукопожатий, наборов шифров, деталей сертификатов и обнаружение слабого или устаревшего шифрования.">Inspect TLS handshakes, cipher suites, certificate details, and detect weak or outdated encryption.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># List all TLS Client Hellos with SNI (Server Name)</span>
+tshark -r capture.pcap -Y <span class="s">"tls.handshake.type == 1"</span> \
+  -T fields -e ip.src -e tls.handshake.extensions_server_name
+
+<span class="c"># Show negotiated cipher suites</span>
+tshark -r capture.pcap -Y <span class="s">"tls.handshake.type == 2"</span> \
+  -T fields -e ip.src -e tls.handshake.ciphersuite
+
+<span class="c"># Find SSLv3 or TLS 1.0 (outdated)</span>
+tshark -r capture.pcap \
+  -Y <span class="s">"tls.record.version == 0x0300 || tls.record.version == 0x0301"</span>
+
+<span class="c"># Decrypt TLS with pre-master secret log</span>
+tshark -r capture.pcap \
+  -o <span class="s">"tls.keylog_file:sslkeylog.txt"</span> -Y <span class="s">"http"</span></pre>
+      </div>
+    </div>
+
+    <!-- UC6 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip blue">Automation</span> <span data-en="Continuous Monitoring & Ring Buffers" data-ru="Непрерывный мониторинг и кольцевые буферы">Continuous Monitoring & Ring Buffers</span></div>
+      <p data-en="Set up long-running captures with automatic file rotation and size limits — perfect for production network monitoring." data-ru="Настройка длительного захвата с автоматической ротацией файлов и лимитами размера — идеально для мониторинга сети в продакшене.">Set up long-running captures with automatic file rotation and size limits — perfect for production network monitoring.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Ring buffer: 10 files × 100MB each, rotate</span>
+tshark -i eth0 -w /var/captures/trace.pcapng \
+  <span class="f">-b</span> <span class="v">filesize:102400</span> <span class="f">-b</span> <span class="v">files:10</span>
+
+<span class="c"># Auto-stop after 1 hour of capture</span>
+tshark -i eth0 -w capture.pcapng \
+  <span class="f">-a</span> <span class="v">duration:3600</span>
+
+<span class="c"># Rotate files every 5 minutes</span>
+tshark -i eth0 -w /var/captures/trace.pcapng \
+  <span class="f">-b</span> <span class="v">duration:300</span> <span class="f">-b</span> <span class="v">files:288</span>
+
+<span class="c"># Capture in background (as a service or cron)</span>
+nohup tshark -i eth0 -f <span class="s">"port 443"</span> \
+  -w /var/captures/tls.pcapng \
+  -b filesize:51200 -b files:20 &amp;</pre>
+      </div>
+    </div>
+
+    <!-- UC7 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip purple">Forensics</span> <span data-en="Follow TCP/UDP Streams" data-ru="Следование за TCP/UDP потоками">Follow TCP/UDP Streams</span></div>
+      <p data-en="Reconstruct entire conversations between hosts by following individual TCP or UDP streams." data-ru="Восстановление полных диалогов между хостами путём отслеживания отдельных TCP или UDP потоков.">Reconstruct entire conversations between hosts by following individual TCP or UDP streams.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Follow TCP stream #0 in ASCII</span>
+tshark -r capture.pcap -q -z <span class="v">follow,tcp,ascii,0</span>
+
+<span class="c"># Follow TCP stream in hex mode</span>
+tshark -r capture.pcap -q -z <span class="v">follow,tcp,hex,0</span>
+
+<span class="c"># Follow UDP stream #2</span>
+tshark -r capture.pcap -q -z <span class="v">follow,udp,ascii,2</span>
+
+<span class="c"># Follow HTTP/2 stream</span>
+tshark -r capture.pcap -q -z <span class="v">follow,http2,ascii,0</span></pre>
+      </div>
+    </div>
+
+    <!-- UC8 -->
+    <div class="usecase reveal">
+      <div class="usecase-title"><span class="chip orange">Scripting</span> <span data-en="Data Extraction & Reporting" data-ru="Извлечение данных и отчётность">Data Extraction & Reporting</span></div>
+      <p data-en="Combine TShark with Unix tools for powerful one-liner data extraction pipelines." data-ru="Комбинируйте TShark с Unix-утилитами для построения мощных пайплайнов извлечения данных.">Combine TShark with Unix tools for powerful one-liner data extraction pipelines.</p>
+      <div class="code-block">
+        <div class="code-header"><span class="code-lang">bash</span><button class="code-copy" onclick="copyCode(this)">Copy</button></div>
+        <pre><span class="c"># Top 10 talkers by IP</span>
+tshark -r capture.pcap -T fields -e ip.src | \
+  sort | uniq -c | sort -rn | head -10
+
+<span class="c"># Export to CSV with headers</span>
+tshark -r capture.pcap -T fields \
+  -E header=y -E separator=, \
+  -e frame.number -e frame.time -e ip.src \
+  -e ip.dst -e _ws.col.Protocol -e frame.len \
+  > report.csv
+
+<span class="c"># Count packets per protocol</span>
+tshark -r capture.pcap -T fields -e _ws.col.Protocol | \
+  sort | uniq -c | sort -rn
+
+<span class="c"># Pipe tcpdump output into tshark for analysis</span>
+sudo tcpdump -i eth0 -w - | \
+  tshark -r - -T fields -e ip.src -e ip.dst
+
+<span class="c"># Monitor live traffic, log timestamps + IPs</span>
+tshark -i eth0 -l -T fields \
+  -e frame.time -e ip.src -e ip.dst \
+  -E separator=, >> /var/log/traffic.csv</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 7: CHEAT SHEET -->
+<!-- ============================================================ -->
+<section id="s-cheatsheet" data-nav="Cheat Sheet">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Quick Reference" data-ru="Быстрый справочник">Quick Reference</div>
+      <h2 class="section-title" data-en="TShark Cheat Sheet" data-ru="Шпаргалка по TShark">TShark Cheat Sheet</h2>
+      <p class="section-desc" data-en="Copy-paste ready commands for the most common tasks." data-ru="Готовые к копированию команды для наиболее распространённых задач.">Copy-paste ready commands for the most common tasks.</p>
+    </div>
+
+    <div class="cards-grid reveal">
+      <div class="card">
+        <div class="card-icon green">📡</div>
+        <h3 data-en="Basic Capture" data-ru="Базовый захват">Basic Capture</h3>
+        <div class="code-block" style="margin:10px 0 0;">
+          <pre style="font-size:12.5px; padding:14px;">tshark -i eth0
+tshark -i eth0 -c 50
+tshark -i eth0 -w out.pcap
+tshark -i any
+tshark -D</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon blue">📖</div>
+        <h3 data-en="Reading Files" data-ru="Чтение файлов">Reading Files</h3>
+        <div class="code-block" style="margin:10px 0 0;">
+          <pre style="font-size:12.5px; padding:14px;">tshark -r file.pcap
+tshark -r file.pcap -V
+tshark -r file.pcap -c 20
+tshark -r file.pcap -x
+tshark -r file.pcap | wc -l</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon purple">🔍</div>
+        <h3 data-en="Filtering" data-ru="Фильтрация">Filtering</h3>
+        <div class="code-block" style="margin:10px 0 0;">
+          <pre style="font-size:12.5px; padding:14px;">tshark -i eth0 -f "port 80"
+tshark -r f.pcap -Y "http"
+tshark -r f.pcap -Y "ip.addr==10.0.0.1"
+tshark -r f.pcap -Y "dns"
+tshark -r f.pcap -Y "tcp.flags.syn==1"</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon orange">📊</div>
+        <h3 data-en="Statistics" data-ru="Статистика">Statistics</h3>
+        <div class="code-block" style="margin:10px 0 0;">
+          <pre style="font-size:12.5px; padding:14px;">tshark -r f.pcap -q -z conv,tcp
+tshark -r f.pcap -q -z io,stat,1
+tshark -r f.pcap -q -z endpoints,ip
+tshark -r f.pcap -q -z expert
+tshark -r f.pcap -q -z http,tree</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon green">📤</div>
+        <h3 data-en="Field Extraction" data-ru="Извлечение полей">Field Extraction</h3>
+        <div class="code-block" style="margin:10px 0 0;">
+          <pre style="font-size:12.5px; padding:14px;">tshark -r f.pcap -T fields \
+  -e ip.src -e ip.dst
+tshark -r f.pcap -T json
+tshark -r f.pcap -T pdml
+tshark -r f.pcap -T ek</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon blue">⏱️</div>
+        <h3 data-en="Timestamps" data-ru="Временные метки">Timestamps</h3>
+        <div class="code-block" style="margin:10px 0 0;">
+          <pre style="font-size:12.5px; padding:14px;">tshark -r f.pcap -t ad <span class="c"># abs date</span>
+tshark -r f.pcap -t r  <span class="c"># relative</span>
+tshark -r f.pcap -t d  <span class="c"># delta</span>
+tshark -r f.pcap -t e  <span class="c"># epoch</span>
+tshark -r f.pcap -t u  <span class="c"># UTC</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="reveal">
+      <h3 style="font-family:var(--font-mono);color:var(--text-primary);margin-bottom:20px;" data-en="Common Display Filter Expressions" data-ru="Распространённые выражения фильтров отображения">Common Display Filter Expressions</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr>
+            <th data-en="Filter" data-ru="Фильтр">Filter</th>
+            <th data-en="Purpose" data-ru="Назначение">Purpose</th>
+          </tr></thead>
+          <tbody>
+            <tr><td><code>ip.addr == 10.0.0.1</code></td><td data-en="Traffic to/from specific IP" data-ru="Трафик к/от конкретного IP">Traffic to/from specific IP</td></tr>
+            <tr><td><code>tcp.port == 443</code></td><td data-en="TCP traffic on port 443" data-ru="TCP-трафик на порту 443">TCP traffic on port 443</td></tr>
+            <tr><td><code>http.request.method == GET</code></td><td data-en="HTTP GET requests only" data-ru="Только HTTP GET запросы">HTTP GET requests only</td></tr>
+            <tr><td><code>dns.qry.type == 1</code></td><td data-en="DNS A record queries" data-ru="DNS-запросы типа A">DNS A record queries</td></tr>
+            <tr><td><code>tcp.analysis.retransmission</code></td><td data-en="TCP retransmitted packets" data-ru="Повторно переданные TCP-пакеты">TCP retransmitted packets</td></tr>
+            <tr><td><code>tcp.flags.syn == 1 && tcp.flags.ack == 0</code></td><td data-en="SYN-only packets (new connections)" data-ru="Только SYN-пакеты (новые соединения)">SYN-only packets (new connections)</td></tr>
+            <tr><td><code>frame.len > 1500</code></td><td data-en="Jumbo / oversized frames" data-ru="Большие / негабаритные кадры">Jumbo / oversized frames</td></tr>
+            <tr><td><code>tls.handshake.type == 1</code></td><td data-en="TLS Client Hello messages" data-ru="TLS Client Hello сообщения">TLS Client Hello messages</td></tr>
+            <tr><td><code>icmp.type == 8</code></td><td data-en="ICMP Echo Requests (pings)" data-ru="ICMP Echo Request (пинги)">ICMP Echo Requests (pings)</td></tr>
+            <tr><td><code>arp</code></td><td data-en="All ARP traffic" data-ru="Весь ARP-трафик">All ARP traffic</td></tr>
+            <tr><td><code>!(ip.addr == 10.0.0.0/8)</code></td><td data-en="Exclude private 10.x.x.x range" data-ru="Исключить диапазон 10.x.x.x">Exclude private 10.x.x.x range</td></tr>
+            <tr><td><code>http.response.code == 200</code></td><td data-en="Successful HTTP responses" data-ru="Успешные HTTP-ответы">Successful HTTP responses</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- SECTION 8: TIPS & TRICKS -->
+<!-- ============================================================ -->
+<section id="s-tips" data-nav="Tips">
+  <div class="max-w">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-en="Pro Tips" data-ru="Профессиональные советы">Pro Tips</div>
+      <h2 class="section-title" data-en="Tips, Tricks & Advanced Techniques" data-ru="Советы, трюки и продвинутые техники">Tips, Tricks & Advanced Techniques</h2>
+    </div>
+
+    <div class="two-col reveal">
+      <div>
+        <div class="highlight-box">
+          <h4 data-en="🎨 Colorized Output" data-ru="🎨 Цветной вывод">🎨 Colorized Output</h4>
+          <p data-en="Use the --color flag to colorize terminal output just like the Wireshark GUI. Works great with dark terminal backgrounds." data-ru="Используйте флаг --color для раскрашивания вывода терминала, как в Wireshark GUI. Отлично работает с тёмным фоном терминала.">Use the --color flag to colorize terminal output just like the Wireshark GUI. Works great with dark terminal backgrounds.</p>
+          <div class="code-block" style="margin-top:10px;">
+            <pre style="font-size:12.5px; padding:14px;">tshark -i eth0 <span class="f">--color</span></pre>
+          </div>
+        </div>
+
+        <div class="highlight-box" style="margin-top:16px;">
+          <h4 data-en="🔄 Pipe to Other Tools" data-ru="🔄 Пайп в другие утилиты">🔄 Pipe to Other Tools</h4>
+          <p data-en="Use -l flag to flush output line-by-line when piping to other commands in real time." data-ru="Используйте флаг -l для построчного сброса вывода при перенаправлении в другие команды в реальном времени.">Use -l flag to flush output line-by-line when piping to other commands in real time.</p>
+          <div class="code-block" style="margin-top:10px;">
+            <pre style="font-size:12.5px; padding:14px;">tshark -i eth0 <span class="f">-l</span> -Y "http" | grep "GET"</pre>
+          </div>
+        </div>
+
+        <div class="highlight-box" style="margin-top:16px;">
+          <h4 data-en="🔑 TLS Decryption" data-ru="🔑 Расшифровка TLS">🔑 TLS Decryption</h4>
+          <p data-en="Decrypt TLS traffic using a pre-master secret log file (set SSLKEYLOGFILE in your browser)." data-ru="Расшифровывайте TLS-трафик с помощью файла pre-master secret (установите SSLKEYLOGFILE в браузере).">Decrypt TLS traffic using a pre-master secret log file (set SSLKEYLOGFILE in your browser).</p>
+          <div class="code-block" style="margin-top:10px;">
+            <pre style="font-size:12.5px; padding:14px;"><span class="c"># Set in your shell before starting browser</span>
+export SSLKEYLOGFILE=~/sslkeys.log
+
+<span class="c"># Then decrypt with tshark</span>
+tshark -r capture.pcap \
+  -o <span class="s">"tls.keylog_file:~/sslkeys.log"</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="highlight-box">
+          <h4 data-en="📋 List All Supported Protocols" data-ru="📋 Список всех протоколов">📋 List All Supported Protocols</h4>
+          <p data-en="Use the -G option to dump glossary reports about protocols, fields, and filter values." data-ru="Используйте опцию -G для вывода глоссариев по протоколам, полям и значениям фильтров.">Use the -G option to dump glossary reports about protocols, fields, and filter values.</p>
+          <div class="code-block" style="margin-top:10px;">
+            <pre style="font-size:12.5px; padding:14px;"><span class="c"># List all protocol fields</span>
+tshark -G fields | wc -l
+
+<span class="c"># List all protocols</span>
+tshark -G protocols
+
+<span class="c"># Find a specific field name</span>
+tshark -G fields | grep "http.request"
+
+<span class="c"># Show available column formats</span>
+tshark -G column-formats</pre>
+          </div>
+        </div>
+
+        <div class="highlight-box" style="margin-top:16px;">
+          <h4 data-en="📡 Remote Capture via SSH" data-ru="📡 Удалённый захват через SSH">📡 Remote Capture via SSH</h4>
+          <p data-en="Capture on a remote server and pipe to local TShark or Wireshark for analysis." data-ru="Захватывайте трафик на удалённом сервере и направляйте его в локальный TShark или Wireshark для анализа.">Capture on a remote server and pipe to local TShark or Wireshark for analysis.</p>
+          <div class="code-block" style="margin-top:10px;">
+            <pre style="font-size:12.5px; padding:14px;"><span class="c"># Remote capture → local analysis</span>
+ssh user@server "tshark -i eth0 -w -" | \
+  tshark -r -
+
+<span class="c"># Or pipe to Wireshark GUI</span>
+ssh user@server "tshark -i eth0 -w -" | \
+  wireshark -k -i -</pre>
+          </div>
+        </div>
+
+        <div class="highlight-box" style="margin-top:16px;">
+          <h4 data-en="🛡️ Configuration Profiles" data-ru="🛡️ Профили конфигурации">🛡️ Configuration Profiles</h4>
+          <p data-en="Use configuration profiles to switch between different sets of preferences and display settings." data-ru="Используйте профили конфигурации для переключения между наборами настроек и параметров отображения.">Use configuration profiles to switch between different sets of preferences and display settings.</p>
+          <div class="code-block" style="margin-top:10px;">
+            <pre style="font-size:12.5px; padding:14px;">tshark -C <span class="v">"My Security Profile"</span> -r capture.pcap</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- FOOTER -->
+<!-- ============================================================ -->
+<footer>
+  <p><span class="accent-text">TShark</span> — <span data-en="Part of the Wireshark project" data-ru="Часть проекта Wireshark">Part of the Wireshark project</span> · <a href="https://www.wireshark.org" target="_blank" style="color:var(--accent2);text-decoration:none;">wireshark.org</a> · <span data-en="Licensed under GPLv2" data-ru="Лицензия GPLv2">Licensed under GPLv2</span></p>
+</footer>
+
+<script>
+// ===================================================================
+// TRANSLATIONS
+// ===================================================================
+let currentLang = 'en';
+
+function setLang(lang) {
+  currentLang = lang;
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  document.getElementById('btn-ru').classList.toggle('active', lang === 'ru');
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-' + lang + ']').forEach(el => {
+    const text = el.getAttribute('data-' + lang);
+    if (text) {
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+        el.placeholder = text;
+      } else {
+        el.textContent = text;
+      }
+    }
+  });
+}
+
+// ===================================================================
+// BACKGROUND PARTICLE CANVAS
+// ===================================================================
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+const PARTICLE_COUNT = 60;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+class Particle {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.vx = (Math.random() - 0.5) * 0.3;
+    this.vy = (Math.random() - 0.5) * 0.3;
+    this.size = Math.random() * 2 + 0.5;
+    this.alpha = Math.random() * 0.5 + 0.1;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+    if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(0, 255, 136, ${this.alpha})`;
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(new Particle());
+
+function drawLines() {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 150) {
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(0, 255, 136, ${0.08 * (1 - dist / 150)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function animateParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  drawLines();
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+// ===================================================================
+// TYPING ANIMATION IN HERO TERMINAL
+// ===================================================================
+const terminalLines = [
+  { prompt: '$ ', cmd: 'tshark ', flag: '-i eth0 ', value: '-c 100 -w capture.pcap', delay: 50 },
+  { prompt: '', cmd: '', flag: '', value: '', comment: 'Capturing on \'eth0\'', delay: 30 },
+  { prompt: '', cmd: '', flag: '', value: '', comment: '100 packets captured', delay: 30 },
+  { prompt: '$ ', cmd: 'tshark ', flag: '-r capture.pcap ', value: '-Y "http.request" -T fields -e http.host', delay: 40 },
+  { prompt: '', cmd: '', flag: '', value: '', comment: 'www.example.com', delay: 30 },
+  { prompt: '', cmd: '', flag: '', value: '', comment: 'api.github.com', delay: 30 },
+];
+
+const terminalEl = document.getElementById('typed-terminal');
+
+async function typeTerminal() {
+  for (const line of terminalLines) {
+    const lineEl = document.createElement('div');
+    terminalEl.appendChild(lineEl);
+
+    const parts = [
+      { text: line.prompt, cls: 'prompt' },
+      { text: line.cmd, cls: 'cmd' },
+      { text: line.flag, cls: 'flag' },
+      { text: line.value, cls: 'value' },
+      { text: line.comment || '', cls: 'comment' },
+    ];
+
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor';
+
+    for (const part of parts) {
+      if (!part.text) continue;
+      const span = document.createElement('span');
+      span.className = part.cls;
+      lineEl.appendChild(span);
+      lineEl.appendChild(cursor);
+      for (const char of part.text) {
+        span.textContent += char;
+        await sleep(line.delay || 40);
+      }
+    }
+    if (cursor.parentNode) cursor.remove();
+    await sleep(400);
+  }
+  // Add final blinking cursor
+  const finalCursor = document.createElement('div');
+  finalCursor.innerHTML = '<span class="prompt">$ </span><span class="cursor"></span>';
+  terminalEl.appendChild(finalCursor);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+typeTerminal();
+
+// ===================================================================
+// NAV DOTS
+// ===================================================================
+const sections = document.querySelectorAll('section[id]');
+const navDotsContainer = document.getElementById('nav-dots');
+const navLabels = {
+  en: { 's-hero':'Home','s-about':'About','s-install':'Install','s-options':'Options','s-filters':'Filters','s-usecases':'Use Cases','s-cheatsheet':'Cheat Sheet','s-tips':'Tips' },
+  ru: { 's-hero':'Главная','s-about':'О TShark','s-install':'Установка','s-options':'Параметры','s-filters':'Фильтры','s-usecases':'Примеры','s-cheatsheet':'Шпаргалка','s-tips':'Советы' }
+};
+
+sections.forEach(sec => {
+  const dot = document.createElement('div');
+  dot.className = 'nav-dot';
+  dot.dataset.target = sec.id;
+  dot.dataset.label = navLabels.en[sec.id] || sec.id;
+  dot.addEventListener('click', () => {
+    document.getElementById(sec.id).scrollIntoView({ behavior: 'smooth' });
+  });
+  navDotsContainer.appendChild(dot);
+});
+
+function updateActiveDot() {
+  let current = '';
+  sections.forEach(sec => {
+    const rect = sec.getBoundingClientRect();
+    if (rect.top <= window.innerHeight / 2) current = sec.id;
+  });
+  document.querySelectorAll('.nav-dot').forEach(d => {
+    d.classList.toggle('active', d.dataset.target === current);
+    const labels = navLabels[currentLang] || navLabels.en;
+    d.dataset.label = labels[d.dataset.target] || d.dataset.target;
+  });
+}
+window.addEventListener('scroll', updateActiveDot);
+updateActiveDot();
+
+// ===================================================================
+// SCROLL REVEAL
+// ===================================================================
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+// ===================================================================
+// TABS
+// ===================================================================
+function switchTab(btn, tabId) {
+  btn.parentElement.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const section = btn.closest('section');
+  section.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  section.querySelector('#tab-' + tabId).classList.add('active');
+}
+
+// ===================================================================
+// ACCORDION
+// ===================================================================
+function toggleAccordion(header) {
+  const item = header.parentElement;
+  const body = item.querySelector('.accordion-body');
+  const isOpen = item.classList.contains('open');
+
+  if (isOpen) {
+    body.style.maxHeight = '0';
+    item.classList.remove('open');
+  } else {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    item.classList.add('open');
+  }
+}
+
+// ===================================================================
+// COPY CODE
+// ===================================================================
+function copyCode(btn) {
+  const pre = btn.closest('.code-block').querySelector('pre');
+  const text = pre.textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const original = btn.textContent;
+    btn.textContent = '✓ Copied!';
+    btn.style.color = 'var(--accent)';
+    btn.style.borderColor = 'var(--accent)';
+    setTimeout(() => {
+      btn.textContent = original;
+      btn.style.color = '';
+      btn.style.borderColor = '';
+    }, 2000);
+  });
+}
+</script>
+</body>
+</html>
